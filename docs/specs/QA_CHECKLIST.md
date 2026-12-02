@@ -48,6 +48,7 @@
 - [x] "Today" follows the KST calendar date even when the device time zone differs
 - [x] List shows upcoming items first with "오늘 결제" / "N일 후 결제" badges
 - [x] Corrupted items are dropped individually and the original data is backed up to `subscription-manager:v1:backup`
+- [x] If the backup fails, the original data is not overwritten and a notice is shown
 - [x] LocalStorage blocked / quota exceeded does not crash app (notice is shown when saving fails)
 - [x] Validation errors are linked to fields (`aria-invalid`, `aria-describedby`) and the first invalid field gets focus
 - [x] Inputs and buttons (including delete) are at least 44px tall; delete buttons have item-specific labels

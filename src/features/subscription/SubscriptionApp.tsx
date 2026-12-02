@@ -10,20 +10,23 @@ import {
 } from './logic';
 import type { SubscriptionState } from './model';
 import { FREE_LIMIT } from './model';
-import { loadSubscriptionState, saveSubscriptionState } from './storage';
+import { loadSubscriptionStorage, saveSubscriptionState } from './storage';
 import { SubscriptionForm } from './SubscriptionForm';
 import { SubscriptionList } from './SubscriptionList';
 import { SubscriptionPremiumCard, SubscriptionRemoveAdsCard } from './SubscriptionPremiumCard';
 import { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 
 export function SubscriptionApp() {
-  const [state, setState] = useState<SubscriptionState>(() => loadSubscriptionState());
+  const [loaded] = useState(loadSubscriptionStorage);
+  const [state, setState] = useState<SubscriptionState>(loaded.state);
   const [now, setNow] = useState(() => new Date());
   const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
+    // 손상된 원본을 백업하지 못했으면 원본을 지키기 위해 이번 실행에서는 저장하지 않는다.
+    if (!loaded.canOverwrite) return;
     setSaveFailed(!saveSubscriptionState(state));
-  }, [state]);
+  }, [state, loaded.canOverwrite]);
 
   // 앱을 켜 둔 채 날짜가 바뀐 뒤 다시 돌아오면 오늘 기준으로 남은 결제를 다시 계산한다.
   useEffect(() => {
@@ -69,7 +72,14 @@ export function SubscriptionApp() {
         <p>내 구독료가 한 달에 얼마인지 바로 정리해요.</p>
       </header>
 
-      {saveFailed && (
+      {!loaded.canOverwrite && (
+        <p className="notice" role="status">
+          저장된 데이터 일부를 읽지 못했어요. 저장 공간이 부족해 원본을 따로 보관하지 못해서, 원본을 지키려고 이번에는
+          바꾼 내용을 저장하지 않아요.
+        </p>
+      )}
+
+      {loaded.canOverwrite && saveFailed && (
         <p className="notice" role="status">
           기기 저장 공간에 저장하지 못했어요. 앱을 닫으면 방금 바꾼 내용이 사라질 수 있어요.
         </p>

@@ -142,6 +142,7 @@ saveSubscriptionState(state: SubscriptionState): boolean
 
 - Load: blocked storage → empty state. Broken JSON / non-object / `items` not an array → back up the raw value to `subscription-manager:v1:backup`, start empty.
 - Each stored item is checked: missing name, non-positive or non-integer price, billing day outside 1~31 → the item is dropped and the raw value is backed up. Unknown category → `etc`. Missing/duplicate id → new id.
+- If that backup itself fails (e.g. quota), the app shows a notice and does not save to `subscription-manager:v1` during this session, so the original is never overwritten without a backup.
 - Prices saved by earlier versions above the new input cap are kept (cap applies to new input only).
 - Save failures (quota, blocked storage) return `false` and show a notice; the app keeps working in memory.
 - The stored data format (`subscription-manager:v1`) is unchanged.

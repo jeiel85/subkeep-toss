@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSubscriptionState, type SubscriptionState } from './model';
-import { BACKUP_STORAGE_KEY, loadSubscriptionState, saveSubscriptionState } from './storage';
+import { BACKUP_STORAGE_KEY, loadSubscriptionState, loadSubscriptionStorage, saveSubscriptionState } from './storage';
 
 const STORAGE_KEY = 'subscription-manager:v1';
 
@@ -98,6 +98,30 @@ describe('loadSubscriptionState', () => {
     ]);
     expect(loaded.entitlement).toEqual({ removeAds: false, premium: false });
     expect(storage.getItem(BACKUP_STORAGE_KEY)).toBe(raw);
+  });
+
+  it('정상 데이터와 복구·백업에 성공한 경우 덮어쓰기를 허용한다', () => {
+    expect(loadSubscriptionStorage().canOverwrite).toBe(true);
+    storage.setItem(STORAGE_KEY, JSON.stringify({ items: [null, { ...validItem }], entitlement: {} }));
+    expect(loadSubscriptionStorage().canOverwrite).toBe(true);
+  });
+
+  it('복구하지 못한 원본을 백업하지 못하면 덮어쓰기를 막는다', () => {
+    const original = storage.setItem.bind(storage);
+    vi.spyOn(storage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === BACKUP_STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError');
+      original(key, value);
+    });
+
+    for (const raw of ['{oops', JSON.stringify({ items: 'x' }), JSON.stringify({ items: [null, { ...validItem }] })]) {
+      storage.setItem(STORAGE_KEY, raw);
+      const loaded = loadSubscriptionStorage();
+      expect(loaded.canOverwrite).toBe(false);
+      expect(storage.getItem(BACKUP_STORAGE_KEY)).toBeNull();
+      expect(storage.getItem(STORAGE_KEY)).toBe(raw);
+    }
+    // 복구 가능한 항목은 화면에 보여준다
+    expect(loadSubscriptionStorage().state.items).toEqual([{ ...validItem }]);
   });
 
   it('중복되거나 없는 ID는 새로 만든다', () => {

@@ -36,13 +36,13 @@
   - `src/features/subscription/SubscriptionSummaryCard.tsx`: 중복 `h1` 제거
   - `src/features/subscription/SubscriptionPremiumCard.tsx`: 상품 정보 공용 상수 사용, `SubscriptionRemoveAdsCard` 추가
   - `src/styles/global.css`: 긴 이름 줄바꿈, 터치 영역 44px 이상, 오류·안내 스타일
-  - `src/**/*.test.ts`(신규): Vitest 단위 테스트 37개
+  - `src/**/*.test.ts`(신규): Vitest 단위 테스트 39개
   - `package.json`, `package-lock.json`: `vitest` devDependency, `test` 스크립트 (lockfile 갱신 과정에서 `picomatch`, `tinyglobby`가 vitest 요구 버전으로 함께 올라감)
   - `.github/workflows/ci.yml`(신규): 타입 체크, 테스트, 빌드
   - `docs/specs/QA_CHECKLIST.md`, `docs/specs/TASKS.md`, `docs/specs/TECH_SPEC.md`, `docs/DECISIONS.md`, `README.md`, `AGENTS.md`
 - 수정한 결함:
   - 저장된 `items`에 `null` 등 잘못된 항목이 있으면 렌더링 중 예외로 앱이 멈춤 → 항목 단위로 검사해 복구 불가 항목만 제외
-  - 깨진 JSON을 기본값으로 덮어써 원본이 사라짐 → 덮어쓰기 전에 `subscription-manager:v1:backup`에 보관
+  - 깨진 JSON을 기본값으로 덮어써 원본이 사라짐 → 덮어쓰기 전에 `subscription-manager:v1:backup`에 보관. 백업에 실패하면 이번 실행에서는 원본 키에 저장하지 않고 안내 표시(PR 리뷰 반영)
   - 저장소 용량 초과·차단 시 저장 effect에서 예외로 앱이 멈춤 → 예외 처리와 저장 실패 안내
   - 기기 시간대가 KST가 아니면 "남은 결제" 개수가 어긋남 → KST 날짜 기준 계산
   - 짧은 달에도 "매월 31일"만 보여 실제 결제일을 알기 어려움 → "(이번 달은 28일)" 표시
@@ -53,9 +53,9 @@
   - TASKS의 "광고 제거 placeholder"가 없었음 → 2,200원 광고 제거 카드 추가(비활성)
 - 검증:
   - `npm run typecheck` 성공
-  - `npm test` 37개 통과 (TZ=Asia/Seoul, America/Los_Angeles, Pacific/Kiritimati)
+  - `npm test` 39개 통과 (TZ=Asia/Seoul, America/Los_Angeles, Pacific/Kiritimati)
   - `npm run build` 성공
-  - Playwright(Chromium) 320/360/375/430/1280px에서 QA 시나리오 49개 통과, 가로 스크롤 없음
+  - Playwright(Chromium) 320/360/375/430/1280px에서 QA 시나리오 49개 + 백업 실패 시나리오 1개 통과, 가로 스크롤 없음
 - 결과: 성공 (PR로 반영, CI 결과는 PR에서 확인)
 - 후속 작업:
   - Apps in Toss WebView 안에서 저장 유지, 숫자 키패드, 백그라운드 복귀 재계산 확인

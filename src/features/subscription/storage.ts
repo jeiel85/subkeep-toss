@@ -52,59 +52,78 @@ function isStoredMonthlyPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
-function backupRawData(raw: string): void {
+/** 백업에 성공하면 true. 실패하면(용량 부족 등) 원본을 덮어쓰면 안 된다. */
+function backupRawData(raw: string): boolean {
   try {
     localStorage.setItem(BACKUP_STORAGE_KEY, raw);
+    return true;
   } catch (error) {
     console.warn('[subkeep] 손상된 데이터를 백업하지 못했어요.', error);
+    return false;
   }
 }
 
+export type LoadedSubscriptionState = {
+  state: SubscriptionState;
+  /**
+   * false면 복구하지 못한 원본을 백업하지 못한 상태다.
+   * 원본이 사라지지 않도록 호출자는 이번 실행에서 STORAGE_KEY에 저장하지 않아야 한다.
+   */
+  canOverwrite: boolean;
+};
+
 /**
  * 저장된 상태를 읽는다. 저장소 접근이 막혀 있거나 데이터가 손상되어도 앱이 멈추지 않게 한다.
- * 복구하지 못한 항목이 있으면 원본을 BACKUP_STORAGE_KEY에 보관한 뒤 나머지 항목으로 시작한다.
+ * 복구하지 못한 항목이 있으면 원본을 BACKUP_STORAGE_KEY에 보관한 뒤 나머지 항목으로 시작하고,
+ * 백업에 실패하면 canOverwrite=false로 알린다.
  */
-export function loadSubscriptionState(): SubscriptionState {
+export function loadSubscriptionStorage(): LoadedSubscriptionState {
   let raw: string | null;
   try {
     raw = localStorage.getItem(STORAGE_KEY);
   } catch (error) {
     console.warn('[subkeep] LocalStorage를 읽지 못했어요.', error);
-    return createDefaultState();
+    return { state: createDefaultState(), canOverwrite: true };
   }
-  if (!raw) return createDefaultState();
+  if (!raw) return { state: createDefaultState(), canOverwrite: true };
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     console.warn('[subkeep] 저장된 데이터가 손상되어 백업 후 빈 목록으로 시작해요.');
-    backupRawData(raw);
-    return createDefaultState();
+    return { state: createDefaultState(), canOverwrite: backupRawData(raw) };
   }
 
   if (!isRecord(parsed) || !Array.isArray(parsed.items)) {
-    backupRawData(raw);
-    return createDefaultState();
+    return { state: createDefaultState(), canOverwrite: backupRawData(raw) };
   }
 
   const usedIds = new Set<string>();
   const items = parsed.items
     .map((item) => sanitizeItem(item, usedIds))
     .filter((item): item is SubscriptionItem => item !== null);
+  let canOverwrite = true;
   if (items.length !== parsed.items.length) {
-    console.warn('[subkeep] 복구하지 못한 구독 항목이 있어 원본을 백업했어요.');
-    backupRawData(raw);
+    console.warn('[subkeep] 복구하지 못한 구독 항목이 있어 원본을 백업해요.');
+    canOverwrite = backupRawData(raw);
   }
 
   const entitlement = isRecord(parsed.entitlement) ? parsed.entitlement : {};
   return {
-    items,
-    entitlement: {
-      removeAds: entitlement.removeAds === true,
-      premium: entitlement.premium === true,
+    state: {
+      items,
+      entitlement: {
+        removeAds: entitlement.removeAds === true,
+        premium: entitlement.premium === true,
+      },
     },
+    canOverwrite,
   };
+}
+
+export function loadSubscriptionState(): SubscriptionState {
+  return loadSubscriptionStorage().state;
 }
 
 /** 저장에 실패하면(용량 초과, 저장소 차단 등) false를 반환한다. */
