@@ -66,10 +66,14 @@ select {
   padding: 20px;
 }
 
-.summary-card h1 {
+.summary-amount {
+  display: block;
   margin: 6px 0 18px;
-  font-size: 36px;
+  font-size: clamp(28px, 9vw, 36px);
+  font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
 }
 
 .summary-grid {
@@ -79,6 +83,7 @@ select {
 }
 
 .summary-grid div {
+  min-width: 0;
   padding: 12px;
   border-radius: 16px;
   background: #f7f9fc;
@@ -95,6 +100,7 @@ select {
   display: block;
   margin-top: 4px;
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .ad-placeholder {
@@ -136,9 +142,12 @@ select {
   margin-top: 18px;
 }
 
-label {
+.field {
   display: grid;
   gap: 7px;
+}
+
+label {
   color: #343a46;
   font-size: 14px;
   font-weight: 700;
@@ -147,6 +156,8 @@ label {
 input,
 select {
   width: 100%;
+  min-height: 48px;
+  font-size: 16px;
   border: 1px solid #dde2ea;
   border-radius: 16px;
   padding: 14px 14px;
@@ -161,14 +172,39 @@ select:focus {
   box-shadow: 0 0 0 3px rgba(49, 130, 246, 0.14);
 }
 
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border-color: #e5484d;
+}
+
+input:disabled,
+select:disabled {
+  background: #f2f4f7;
+  color: #8b95a1;
+}
+
 .error {
-  color: #e5484d;
+  color: #d92d32;
   font-size: 13px;
   font-weight: 600;
 }
 
+.hint {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.notice {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff9db;
+  color: #8a5a00;
+  font-size: 14px;
+}
+
 .button {
-  min-height: 46px;
+  min-height: 48px;
   border: 0;
   border-radius: 16px;
   padding: 0 16px;
@@ -192,7 +228,8 @@ select:focus {
 }
 
 .button-danger {
-  min-height: 34px;
+  min-height: 44px;
+  min-width: 56px;
   background: #fff1f1;
   color: #df3035;
 }
@@ -214,14 +251,35 @@ select:focus {
   background: #f7f9fc;
 }
 
-.subscription-item div:first-child,
+.item-main,
 .item-side {
   display: grid;
   gap: 4px;
 }
 
+.item-main {
+  min-width: 0;
+  align-content: start;
+}
+
+.item-name {
+  overflow-wrap: anywhere;
+}
+
+.subscription-item .billing-badge {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f3ff;
+  color: #1b64da;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .item-side {
+  flex-shrink: 0;
   justify-items: end;
+  align-content: start;
   text-align: right;
 }
 

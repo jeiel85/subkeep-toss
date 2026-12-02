@@ -77,6 +77,9 @@ For months shorter than billingDay:
 
 - Treat billing day as the last day of the current month for display and upcoming logic.
 
+"Today" is the calendar date in KST (Asia/Seoul, UTC+9, no DST), regardless of the device time zone.
+The list is ordered by billing schedule: upcoming items this month first (by day), then items already billed this month (by day).
+
 ## Free Limit
 
 ```text
@@ -123,13 +126,23 @@ calculateSubscriptionSummary(items: SubscriptionItem[], today?: Date): Subscript
 canAddSubscription(state: SubscriptionState): boolean
 formatKRW(amount: number): string
 loadSubscriptionState(): SubscriptionState
-saveSubscriptionState(state: SubscriptionState): void
+saveSubscriptionState(state: SubscriptionState): boolean
 ```
 
 ## Validation
 
-- name must not be empty
-- monthlyPrice must be greater than 0
+- name must not be empty (trimmed), max 40 characters
+- monthlyPrice must be an integer greater than 0, max 10,000,000
+- empty price / billing day show "입력해주세요" messages
 - billingDay must be 1~31
 - category must be one of defined categories
 - duplicate names are allowed in MVP but should not crash UI
+
+## Storage Robustness
+
+- Load: blocked storage → empty state. Broken JSON / non-object / `items` not an array → back up the raw value to `subscription-manager:v1:backup`, start empty.
+- Each stored item is checked: missing name, non-positive or non-integer price, billing day outside 1~31 → the item is dropped and the raw value is backed up. Unknown category → `etc`. Missing/duplicate id → new id.
+- If that backup itself fails (e.g. quota), the app shows a notice and does not save to `subscription-manager:v1` during this session, so the original is never overwritten without a backup.
+- Prices saved by earlier versions above the new input cap are kept (cap applies to new input only).
+- Save failures (quota, blocked storage) return `false` and show a notice; the app keeps working in memory.
+- The stored data format (`subscription-manager:v1`) is unchanged.

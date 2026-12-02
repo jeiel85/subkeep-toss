@@ -55,8 +55,11 @@ npm run dev
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 ```
+
+GitHub Actions(`.github/workflows/ci.yml`)에서 PR마다 타입 체크, 단위 테스트, 빌드를 실행합니다.
 
 ## 저장 구조
 
