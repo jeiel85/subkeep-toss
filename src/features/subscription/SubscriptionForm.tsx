@@ -1,8 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
-import { categoryLabels, type SubscriptionCategory, type SubscriptionFormInput } from './model';
-import { validateSubscriptionInput, type CreateSubscriptionInput } from './logic';
+import { categoryLabels, MAX_NAME_LENGTH, subscriptionCategories, type SubscriptionCategory, type SubscriptionFormInput } from './model';
+import {
+  getFirstErrorField,
+  keepDigits,
+  parseSubscriptionForm,
+  type CreateSubscriptionInput,
+  type SubscriptionInputField,
+  type SubscriptionValidationResult,
+} from './logic';
 
 const initialInput: SubscriptionFormInput = {
   name: '',
@@ -13,12 +20,16 @@ const initialInput: SubscriptionFormInput = {
 
 type Props = {
   disabled: boolean;
-  onAdd: (input: CreateSubscriptionInput) => void;
+  /** 추가에 성공하면 true를 반환한다. */
+  onAdd: (input: CreateSubscriptionInput) => boolean;
 };
+
+type FieldElement = HTMLInputElement | HTMLSelectElement;
 
 export function SubscriptionForm({ disabled, onAdd }: Props) {
   const [input, setInput] = useState<SubscriptionFormInput>(initialInput);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<SubscriptionValidationResult['errors']>({});
+  const fieldRefs = useRef<Partial<Record<SubscriptionInputField, FieldElement | null>>>({});
 
   function updateInput<K extends keyof SubscriptionFormInput>(key: K, value: SubscriptionFormInput[K]) {
     setInput((current) => ({ ...current, [key]: value }));
@@ -26,22 +37,44 @@ export function SubscriptionForm({ disabled, onAdd }: Props) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (disabled) return;
 
-    const payload: CreateSubscriptionInput = {
-      name: input.name,
-      monthlyPrice: Number(input.monthlyPrice),
-      billingDay: Number(input.billingDay),
-      category: input.category,
-    };
-    const validation = validateSubscriptionInput(payload);
-    setErrors(validation.errors as Record<string, string>);
+    const { input: payload, validation } = parseSubscriptionForm(input);
+    setErrors(validation.errors);
 
-    if (!validation.valid || disabled) return;
+    if (!validation.valid) {
+      const firstErrorField = getFirstErrorField(validation.errors);
+      if (firstErrorField) fieldRefs.current[firstErrorField]?.focus();
+      return;
+    }
 
-    onAdd(payload);
-    setInput(initialInput);
-    setErrors({});
+    if (onAdd(payload)) {
+      setInput(initialInput);
+      setErrors({});
+    }
   }
+
+  const fieldProps = (field: SubscriptionInputField, hint?: boolean) => {
+    const id = `subscription-${field}`;
+    const describedBy = [errors[field] ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ');
+    return {
+      id,
+      name: field,
+      ref: (element: FieldElement | null) => {
+        fieldRefs.current[field] = element;
+      },
+      disabled,
+      'aria-invalid': errors[field] ? true : undefined,
+      'aria-describedby': describedBy || undefined,
+    };
+  };
+
+  const errorText = (field: SubscriptionInputField) =>
+    errors[field] && (
+      <span className="error" id={`subscription-${field}-error`} role="alert">
+        {errors[field]}
+      </span>
+    );
 
   return (
     <Card>
@@ -49,56 +82,69 @@ export function SubscriptionForm({ disabled, onAdd }: Props) {
         <h2>구독 추가</h2>
         <p className="muted">구독명, 금액, 결제일만 입력하면 돼요.</p>
       </div>
-      <form className="form" onSubmit={handleSubmit}>
-        <label>
-          구독명
+      <form className="form" onSubmit={handleSubmit} noValidate>
+        <div className="field">
+          <label htmlFor="subscription-name">구독명</label>
           <input
+            {...fieldProps('name')}
             value={input.name}
             onChange={(event) => updateInput('name', event.target.value)}
             placeholder="예: ChatGPT Plus"
-            disabled={disabled}
+            maxLength={MAX_NAME_LENGTH}
+            autoComplete="off"
+            enterKeyHint="next"
           />
-          {errors.name && <span className="error">{errors.name}</span>}
-        </label>
+          {errorText('name')}
+        </div>
 
-        <label>
-          월 결제 금액
+        <div className="field">
+          <label htmlFor="subscription-monthlyPrice">월 결제 금액</label>
           <input
+            {...fieldProps('monthlyPrice')}
+            type="text"
             inputMode="numeric"
             value={input.monthlyPrice}
-            onChange={(event) => updateInput('monthlyPrice', event.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(event) => updateInput('monthlyPrice', keepDigits(event.target.value))}
             placeholder="예: 29000"
-            disabled={disabled}
+            autoComplete="off"
+            enterKeyHint="next"
           />
-          {errors.monthlyPrice && <span className="error">{errors.monthlyPrice}</span>}
-        </label>
+          {errorText('monthlyPrice')}
+        </div>
 
-        <label>
-          결제일
+        <div className="field">
+          <label htmlFor="subscription-billingDay">결제일</label>
           <input
+            {...fieldProps('billingDay', true)}
+            type="text"
             inputMode="numeric"
             value={input.billingDay}
-            onChange={(event) => updateInput('billingDay', event.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(event) => updateInput('billingDay', keepDigits(event.target.value).slice(0, 2))}
             placeholder="1~31"
-            disabled={disabled}
+            autoComplete="off"
+            enterKeyHint="next"
           />
-          {errors.billingDay && <span className="error">{errors.billingDay}</span>}
-        </label>
+          <span className="hint" id="subscription-billingDay-hint">
+            매월 결제되는 날짜예요. 짧은 달에는 말일로 계산해요.
+          </span>
+          {errorText('billingDay')}
+        </div>
 
-        <label>
-          카테고리
+        <div className="field">
+          <label htmlFor="subscription-category">카테고리</label>
           <select
+            {...fieldProps('category')}
             value={input.category}
             onChange={(event) => updateInput('category', event.target.value as SubscriptionCategory)}
-            disabled={disabled}
           >
-            {Object.entries(categoryLabels).map(([value, label]) => (
+            {subscriptionCategories.map((value) => (
               <option key={value} value={value}>
-                {label}
+                {categoryLabels[value]}
               </option>
             ))}
           </select>
-        </label>
+          {errorText('category')}
+        </div>
 
         <Button type="submit" disabled={disabled}>
           구독 추가

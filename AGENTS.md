@@ -20,7 +20,7 @@ Changelog: CHANGELOG.md
 Task Document: docs/specs/TASKS.md
 Decision Log: docs/DECISIONS.md
 Version Files: package.json, CHANGELOG.md
-Build/Test Commands: npm run typecheck, npm run build
+Build/Test Commands: npm run typecheck, npm test, npm run build
 Release Trigger: tag push
 CI System: GitHub Actions
 Expected Assets: ZIP, dist static web bundle
@@ -256,14 +256,16 @@ subscription-manager:v1
 변경 후 가능한 범위에서 아래 순서로 검증합니다.
 
 1. 타입 체크
-2. 빌드
-3. 핵심 플로우 수동 확인
+2. 단위 테스트
+3. 빌드
+4. 핵심 플로우 수동 확인
 
 기본 명령:
 
 ```bash
 npm install
 npm run typecheck
+npm test
 npm run build
 ```
 

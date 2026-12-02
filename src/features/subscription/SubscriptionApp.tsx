@@ -1,31 +1,57 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AdPlaceholder } from '../../components/AdPlaceholder';
 import { Card } from '../../components/Card';
-import { calculateSubscriptionSummary, canAddSubscription, createSubscriptionItem, type CreateSubscriptionInput } from './logic';
+import {
+  calculateSubscriptionSummary,
+  canAddSubscription,
+  createSubscriptionItem,
+  sortByBillingSchedule,
+  type CreateSubscriptionInput,
+} from './logic';
 import type { SubscriptionState } from './model';
 import { FREE_LIMIT } from './model';
 import { loadSubscriptionState, saveSubscriptionState } from './storage';
 import { SubscriptionForm } from './SubscriptionForm';
 import { SubscriptionList } from './SubscriptionList';
-import { SubscriptionPremiumCard } from './SubscriptionPremiumCard';
+import { SubscriptionPremiumCard, SubscriptionRemoveAdsCard } from './SubscriptionPremiumCard';
 import { SubscriptionSummaryCard } from './SubscriptionSummaryCard';
 
 export function SubscriptionApp() {
   const [state, setState] = useState<SubscriptionState>(() => loadSubscriptionState());
+  const [now, setNow] = useState(() => new Date());
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
-    saveSubscriptionState(state);
+    setSaveFailed(!saveSubscriptionState(state));
   }, [state]);
 
-  const summary = useMemo(() => calculateSubscriptionSummary(state.items), [state.items]);
+  // 앱을 켜 둔 채 날짜가 바뀐 뒤 다시 돌아오면 오늘 기준으로 남은 결제를 다시 계산한다.
+  useEffect(() => {
+    const refreshNow = () => {
+      if (document.visibilityState === 'visible') setNow(new Date());
+    };
+    document.addEventListener('visibilitychange', refreshNow);
+    window.addEventListener('focus', refreshNow);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshNow);
+      window.removeEventListener('focus', refreshNow);
+    };
+  }, []);
+
+  const summary = useMemo(() => calculateSubscriptionSummary(state.items, now), [state.items, now]);
+  const sortedItems = useMemo(() => sortByBillingSchedule(state.items, now), [state.items, now]);
   const canAdd = canAddSubscription(state);
 
-  function handleAdd(input: CreateSubscriptionInput) {
-    if (!canAdd) return;
-    setState((current) => ({
-      ...current,
-      items: [createSubscriptionItem(input), ...current.items],
-    }));
+  function handleAdd(input: CreateSubscriptionInput): boolean {
+    if (!canAdd) return false;
+    const createdAt = new Date();
+    setNow(createdAt);
+    setState((current) =>
+      canAddSubscription(current)
+        ? { ...current, items: [createSubscriptionItem(input, createdAt), ...current.items] }
+        : current,
+    );
+    return true;
   }
 
   function handleDelete(id: string) {
@@ -43,20 +69,32 @@ export function SubscriptionApp() {
         <p>내 구독료가 한 달에 얼마인지 바로 정리해요.</p>
       </header>
 
+      {saveFailed && (
+        <p className="notice" role="status">
+          기기 저장 공간에 저장하지 못했어요. 앱을 닫으면 방금 바꾼 내용이 사라질 수 있어요.
+        </p>
+      )}
+
       <SubscriptionSummaryCard summary={summary} />
 
       {!state.entitlement.removeAds && <AdPlaceholder />}
 
       {!canAdd && (
-        <Card className="limit-card">
-          <h2>무료 등록 한도에 도달했어요</h2>
-          <p className="muted">무료 버전에서는 구독을 {FREE_LIMIT}개까지 등록할 수 있어요.</p>
-        </Card>
+        <>
+          <Card className="limit-card">
+            <h2>무료 등록 한도에 도달했어요</h2>
+            <p className="muted">
+              무료 버전에서는 구독을 {FREE_LIMIT}개까지 등록할 수 있어요. 구독을 삭제하면 다시 추가할 수 있어요.
+            </p>
+          </Card>
+          <SubscriptionPremiumCard />
+        </>
       )}
 
       <SubscriptionForm disabled={!canAdd} onAdd={handleAdd} />
-      <SubscriptionList items={state.items} onDelete={handleDelete} />
-      <SubscriptionPremiumCard />
+      <SubscriptionList items={sortedItems} today={now} onDelete={handleDelete} />
+      {canAdd && <SubscriptionPremiumCard />}
+      {!state.entitlement.removeAds && <SubscriptionRemoveAdsCard />}
     </main>
   );
 }

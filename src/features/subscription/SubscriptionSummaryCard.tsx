@@ -10,7 +10,7 @@ export function SubscriptionSummaryCard({ summary }: Props) {
   return (
     <Card className="summary-card">
       <p className="eyebrow">이번 달 구독료</p>
-      <h1>{formatKRW(summary.monthlyTotal)}</h1>
+      <strong className="summary-amount">{formatKRW(summary.monthlyTotal)}</strong>
       <div className="summary-grid">
         <div>
           <span>연 환산</span>
